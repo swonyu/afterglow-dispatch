@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AfterglowTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#B5E5CF</item>
+        <item name="android:windowBackground">#101727</item>
+        <item name="android:statusBarColor">#101727</item>
+        <item name="android:navigationBarColor">#101727</item>
+        <item name="android:colorBackground">#101727</item>
+        <item name="android:textColorPrimary">#FFF0DB</item>
+        <item name="android:textColorSecondary">#BEC9D7</item>
+    </style>
+</resources>
