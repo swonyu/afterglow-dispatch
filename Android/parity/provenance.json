@@ -1,0 +1,20 @@
+{
+  "role": "Preserved Swift inputs and expected outcomes only; not Android execution evidence.",
+  "created_at_utc": "2026-11-15T10:07:24.948096+00:00",
+  "source_files": {
+    "Evidence/continuation-20261115/round2/all-stamp-step-proof.log": "98a0b200414edb94701c15121747cae94aa61920a94fdfce7d8f5190342ca1b8",
+    "Sources/EchoCore/Geometry.swift": "778d41a42fac7dc2e51681ef3354b93bcc6d43aab3be601135dab1f32aad0360",
+    "Sources/EchoCore/GameEngine.swift": "389b7ca96f453013d64ecd1b9b444cc45a485a11a98da63af9b686be6ebd4ae8",
+    "Sources/EchoCore/LevelCatalog.swift": "3ada3f659ddbea22b9c717342a52c225eb6c7c74b1cfef95ee87fc9274d840d2",
+    "Sources/EchoCore/CourierControls.swift": "6b0b254b81fd1db54fc613bd7a2728bf9478a9f247cd3c92ac2c940eb686306b"
+  },
+  "witness_actions": 309,
+  "witness_rooms": 12,
+  "frames_per_advancing_action": 12,
+  "send_echo_advances_time": false,
+  "fixtures": {
+    "swift-step-witness.json": "98a0b200414edb94701c15121747cae94aa61920a94fdfce7d8f5190342ca1b8",
+    "step-witness.tsv": "2d995f94fd1c37f01dd409a69c588c5843a0eef80e6f1af5a7edfeb23a8f81ee",
+    "room-catalog.tsv": "d34b5f0adab26e3e41c5f3ab9d9eb5207e03eb06680b9c1b6272dfed609c9998"
+  }
+}
