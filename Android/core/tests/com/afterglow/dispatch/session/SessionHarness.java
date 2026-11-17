@@ -157,6 +157,52 @@ public final class SessionHarness {
             session.resume();session.advance(0);require(session.engine.equals(paused),"Resume advanced without time");
             session.advance(100);require(session.engine.getTick()-paused.getTick()<=5,"Background interval caught up");
         });
+        check("a direction tap steps once and duplicate release cannot step again",()->{
+            PlaySession session=new PlaySession(state(0));session.start();DirectionContact contact=new DirectionContact();
+            require(contact.begin(0,100,20,session.inputGeneration()),"Valid contact rejected");
+            DirectionContact.End end=contact.end(0,100,session.inputGeneration(),session.acceptsInput(),session.usesStepControls());
+            require(end==DirectionContact.End.STEP,"Step tap lost");session.perform(PlaySession.Action.RIGHT);
+            require(session.engine.getTick()==12,"Tap did not advance exactly one step");
+            require(contact.end(0,100,session.inputGeneration(),true,true)==DirectionContact.End.IGNORE,"Duplicate tap accepted");
+        });
+        check("pause resume and retry reject an earlier held Step release",()->{
+            PlaySession session=new PlaySession(state(0));session.start();DirectionContact contact=new DirectionContact();
+            contact.begin(0,100,20,session.inputGeneration());session.pause();session.resume();
+            GameEngine before=session.engine.deepCopy();
+            require(contact.end(0,100,session.inputGeneration(),session.acceptsInput(),true)==DirectionContact.End.CANCELLED,"Interrupted touch became a new step");
+            require(session.engine.equals(before),"Interrupted release changed the game");
+            contact.begin(0,200,20,session.inputGeneration());session.perform(PlaySession.Action.RETRY);
+            require(contact.end(0,200,session.inputGeneration(),session.acceptsInput(),true)==DirectionContact.End.CANCELLED,"Old touch survived retry");
+        });
+        check("stale touch streams and other pointers cannot finish a new contact",()->{
+            DirectionContact contact=new DirectionContact();contact.begin(0,200,20,5);
+            require(contact.end(0,100,5,true,true)==DirectionContact.End.IGNORE&&contact.active(),"Old stream cancelled a new contact");
+            require(contact.end(1,200,5,true,true)==DirectionContact.End.IGNORE&&contact.active(),"Other finger cancelled this contact");
+            require(contact.move(0,100,-50,24,5,true)==DirectionContact.Move.NONE,"Old stream hopped");
+            require(contact.end(0,200,5,true,true)==DirectionContact.End.STEP,"Current contact lost");
+        });
+        check("missing tracked pointer and interruption release instead of hopping",()->{
+            DirectionContact contact=new DirectionContact();contact.begin(2,100,20,5);
+            require(contact.move(-1,100,Float.NaN,24,5,true)==DirectionContact.Move.RELEASE&&!contact.active(),"Missing pointer retained hold");
+            contact.begin(2,200,20,5);
+            require(contact.move(2,200,-50,24,6,true)==DirectionContact.Move.RELEASE,"Old generation hopped");
+            contact.begin(2,300,20,6);
+            require(contact.move(2,300,-50,24,6,false)==DirectionContact.Move.RELEASE,"Paused contact hopped");
+        });
+        check("near-edge swipe retains its touch and hops exactly once",()->{
+            DirectionContact contact=new DirectionContact();contact.begin(0,100,4,5);
+            require(contact.move(0,100,-30,24,5,true)==DirectionContact.Move.HOP,"Top-edge swipe lost its hop");
+            require(contact.move(0,100,-70,24,5,true)==DirectionContact.Move.NONE,"One swipe hopped twice");
+            require(contact.end(0,100,5,true,true)==DirectionContact.End.RELEASE,"Swipe release added a Step tap");
+        });
+        check("independent direction contacts retain the other held finger",()->{
+            DirectionalInput input=new DirectionalInput();DirectionContact left=new DirectionContact(),right=new DirectionContact();
+            left.begin(0,100,20,5);right.begin(1,100,20,5);input.press(-1);input.press(1);
+            require(input.getDirection()==0,"Opposing holds not neutral");
+            require(left.end(0,100,5,true,false)==DirectionContact.End.RELEASE,"Left release lost");input.release(-1);
+            require(right.active()&&input.getDirection()==1,"Left release cleared the right hold");
+            right.cancel();input.release(1);require(input.getDirection()==0,"Cancelled hold persisted");
+        });
         check("screen reader enables effective Step without changing saved preference",()->{
             PlaySession session=new PlaySession(CampaignState.fresh());session.start();session.setTouchExploration(true);
             session.advance(1);require(session.engine.getTick()==0,"Step mode advanced itself");session.perform(PlaySession.Action.RIGHT);

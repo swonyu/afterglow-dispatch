@@ -8,6 +8,7 @@ import AVFoundation
     var stamped: Set<Int> = []
     var settings = CourierSettings()
     var onboarded = false
+    var handbookReturnsToSettings = false
     var playing = false
     var paused = false
     var sheet: CourierSheet?
@@ -96,7 +97,7 @@ import AVFoundation
         playing = true
         paused = false
         stopInput()
-        if !onboarded { sheet = .onboarding }
+        if !onboarded { handbookReturnsToSettings = false; sheet = .onboarding }
         save()
     }
 
@@ -210,7 +211,21 @@ import AVFoundation
     }
 
     func resume() { paused = false; stopInput() }
-    func finishOnboarding() { onboarded = true; sheet = nil; stopInput(); save() }
+    func openHandbookFromSettings() {
+        handbookReturnsToSettings = true
+        sheet = .onboarding
+        stopInput()
+    }
+    func closeHandbook() {
+        sheet = handbookReturnsToSettings ? .settings : nil
+        handbookReturnsToSettings = false
+        stopInput()
+    }
+    func finishOnboarding() {
+        onboarded = true
+        closeHandbook()
+        save()
+    }
 
     func save() {
         let save = DeliverySave(engine: engine, completed: completed, stamped: stamped, settings: settings, onboarded: onboarded)

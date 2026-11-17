@@ -13,6 +13,7 @@ public final class PlaySession {
     private final DirectionalInput direction = new DirectionalInput();
     private boolean playing, paused = true, exploration, wantsJump;
     private double accumulator;
+    private long inputGeneration;
 
     public PlaySession(CampaignState state) {
         engine = state.engine.deepCopy(); settings = state.settings.copy();
@@ -23,6 +24,7 @@ public final class PlaySession {
     public boolean isPlaying() { return playing; }
     public boolean isPaused() { return paused; }
     public boolean acceptsInput() { return playing && !paused && !engine.isCompleted(); }
+    public long inputGeneration() { return inputGeneration; }
     public int unlockedRoom() { return Math.min(completedCount, LevelCatalog.levels().size() - 1); }
     public int stampCount() { return Long.bitCount(stampMask); }
     public void setTouchExploration(boolean enabled) { exploration = enabled; clearInput(); }
@@ -34,7 +36,7 @@ public final class PlaySession {
     public void pause() { paused = true; clearInput(); }
     public void home() { playing = false; pause(); }
     public void resume() { if (playing) { paused = false; clearInput(); } }
-    public void clearInput() { direction.reset(); wantsJump = false; accumulator = 0; }
+    public void clearInput() { direction.reset(); wantsJump = false; accumulator = 0; inputGeneration++; }
     public void press(int move) { if (acceptsInput() && !usesStepControls()) direction.press(move); }
     public void release(int move) { direction.release(move); }
     public void directedHop(int move) {

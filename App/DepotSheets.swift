@@ -97,7 +97,7 @@ struct CourierSettingsView: View {
                 }
                 Text("Assist settings never reduce your rewards. Every delivery counts.")
                     .font(.subheadline).foregroundStyle(Postal.secondary)
-                Button { model.sheet = .onboarding } label: {
+                Button { model.openHandbookFromSettings() } label: {
                     Label("Courier handbook", systemImage: "book.closed").font(.headline).frame(maxWidth: .infinity).padding(18)
                         .background(Postal.panel, in: RoundedRectangle(cornerRadius: 18))
                 }.buttonStyle(.plain)
@@ -155,7 +155,9 @@ struct FirstDelivery: View {
                     HStack {
                         CapsuleTag(text: "Courier handbook / \(page + 1) of 3")
                         Spacer()
-                        if model.onboarded { SmallIconButton(symbol: "xmark", label: "Close sheet") { model.sheet = nil } }
+                        if model.onboarded || model.handbookReturnsToSettings {
+                            SmallIconButton(symbol: "xmark", label: "Close handbook") { model.closeHandbook() }
+                        }
                     }
                     DepotIllustration().frame(height: 215).background(Postal.panel, in: RoundedRectangle(cornerRadius: 28))
                     Text(titles[page]).font(.largeTitle.bold()).foregroundStyle(Postal.cream)
@@ -169,7 +171,7 @@ struct FirstDelivery: View {
                         Text("Need a quieter pace? Turn on Gentle pace or Step controls in Settings. The first rooms teach one idea at a time.")
                             .font(.subheadline).foregroundStyle(Postal.secondary)
                     }
-                    Button(page < 2 ? "Next →" : "Let's make a delivery") {
+                    Button(page < 2 ? "Next →" : model.handbookReturnsToSettings ? "Back to Settings" : "Let's make a delivery") {
                         if page < 2 { page += 1 } else { model.finishOnboarding() }
                     }.buttonStyle(PostalButton()).accessibilityIdentifier(page < 2 ? "Onboarding next" : "Onboarding finish")
                     if page > 0 {
@@ -185,7 +187,7 @@ struct FirstDelivery: View {
                     focusedPage = newPage
                 }
             }
-        }.interactiveDismissDisabled(!model.onboarded)
+        }.interactiveDismissDisabled(!model.onboarded && !model.handbookReturnsToSettings)
     }
 }
 
@@ -209,6 +211,10 @@ struct CourierPrivacy: View {
                     "The game does not request your location, contacts, camera, microphone, or photos. It does not create an account or profile about you.")
                 privacySection("You control your save",
                     "Retry and Clear echo affect the current room. They keep your completed deliveries. Deleting the app removes its local saved progress and preferences.")
+                Button { model.sheet = .settings } label: {
+                    Label("Back to Settings", systemImage: "chevron.backward")
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+                }.buttonStyle(PostalButton()).accessibilityIdentifier("Privacy back to Settings")
                 Text("Applies to version 1.0 • 15 November 2026")
                     .font(.footnote).foregroundStyle(Postal.secondary)
             }

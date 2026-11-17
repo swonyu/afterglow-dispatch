@@ -401,39 +401,57 @@ public final class MainActivity extends Activity implements Choreographer.FrameC
         }
     }
     private final class DirectionButton extends Button {
-        private final int direction;private int pointer=-1;private float downY;private boolean hopped,physicalClick;
+        private final int direction;private final DirectionContact contact=new DirectionContact();private boolean physicalClick;
         DirectionButton(int direction) {
             super(MainActivity.this);this.direction=direction;styleButton(this,false);setText(direction<0?"LEFT":"RIGHT");
             setContentDescription(direction<0?"Move left":"Move right");setTooltipText("Hold to move; swipe up to hop this way");
             setOnClickListener(view->{if(!physicalClick) act(direction<0?PlaySession.Action.LEFT:PlaySession.Action.RIGHT);});
         }
         @Override public boolean onTouchEvent(android.view.MotionEvent event) {
-            if(accessibility!=null&&accessibility.isTouchExplorationEnabled()) return super.onTouchEvent(event);
+            if(accessibility!=null&&accessibility.isTouchExplorationEnabled()) {
+                if(contact.active()) cancelContact();
+                return super.onTouchEvent(event);
+            }
             switch(event.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
+                    cancelContact();
                     if(!session.acceptsInput()) return false;
-                    pointer=event.getPointerId(0);downY=event.getY();hopped=false;setPressed(true);
+                    if(!contact.begin(event.getPointerId(0),event.getDownTime(),event.getY(),session.inputGeneration()))return false;
+                    setPressed(true);
                     getParent().requestDisallowInterceptTouchEvent(true);session.press(direction);return true;
                 case android.view.MotionEvent.ACTION_MOVE:
-                    int index=event.findPointerIndex(pointer);
-                    if(index>=0&&!hopped&&downY-event.getY(index)>dp(24)) {hopped=true;directedHop(direction);}return true;
+                    int index=event.findPointerIndex(contact.pointerId());
+                    DirectionContact.Move move=contact.move(index<0?-1:event.getPointerId(index),event.getDownTime(),
+                            index<0?Float.NaN:event.getY(index),dp(24),session.inputGeneration(),session.acceptsInput());
+                    if(move==DirectionContact.Move.RELEASE)cancelContact();
+                    else if(move==DirectionContact.Move.HOP)directedHop(direction);
+                    return true;
                 case android.view.MotionEvent.ACTION_UP:
-                    if(pointer<0){setPressed(false);return true;}
-                    session.release(direction);setPressed(false);pointer=-1;
-                    if(session.usesStepControls()&&!hopped) act(direction<0?PlaySession.Action.LEFT:PlaySession.Action.RIGHT);
-                    physicalClick=true;performClick();physicalClick=false;getParent().requestDisallowInterceptTouchEvent(false);requestSave();return true;
+                    DirectionContact.End end=contact.end(event.getPointerId(event.getActionIndex()),event.getDownTime(),
+                            session.inputGeneration(),session.acceptsInput(),session.usesStepControls());
+                    if(end==DirectionContact.End.IGNORE)return true;
+                    cancelContact();
+                    if(end==DirectionContact.End.CANCELLED)return true;
+                    if(end==DirectionContact.End.STEP)act(direction<0?PlaySession.Action.LEFT:PlaySession.Action.RIGHT);
+                    physicalClick=true;try{performClick();}finally{physicalClick=false;}
+                    requestSave();return true;
                 case android.view.MotionEvent.ACTION_CANCEL:
-                    session.release(direction);setPressed(false);pointer=-1;getParent().requestDisallowInterceptTouchEvent(false);return true;
+                    // Framework cancellation may carry a fresh synthetic downTime.
+                    cancelContact();return true;
                 case android.view.MotionEvent.ACTION_POINTER_UP:
-                    if(event.getPointerId(event.getActionIndex())==pointer) {
-                        session.release(direction);setPressed(false);pointer=-1;
-                    }
+                    DirectionContact.End lifted=contact.end(event.getPointerId(event.getActionIndex()),event.getDownTime(),
+                            session.inputGeneration(),session.acceptsInput(),false);
+                    if(lifted!=DirectionContact.End.IGNORE)cancelContact();
                     return true;
                 default:return true;
             }
         }
+        private void cancelContact() {
+            contact.cancel();if(session!=null)session.release(direction);setPressed(false);
+            if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
+        }
         @Override public boolean performClick() {return super.performClick();}
-        @Override protected void onDetachedFromWindow() {if(session!=null)session.release(direction);super.onDetachedFromWindow();}
+        @Override protected void onDetachedFromWindow() {cancelContact();super.onDetachedFromWindow();}
     }
     private TextView label(String text,float size,int color) {
         TextView view=new TextView(this);view.setText(text);view.setTextSize(size);view.setTextColor(color);view.setIncludeFontPadding(true);return view;

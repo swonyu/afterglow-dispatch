@@ -421,6 +421,30 @@ final class FlowTests: XCTestCase {
         capture("Reward-cosmetic-normal-play")
     }
 
+    func testSettingsHandbookAndPrivacyReturnWithoutStartingDelivery() throws {
+        launch(fresh: true, skipOnboarding: false)
+        makeHittable(app.buttons["Settings"])
+        app.buttons["Settings"].tap()
+        let handbook = app.buttons["Courier handbook"]
+        makeHittable(handbook); handbook.tap()
+        XCTAssertTrue(app.staticTexts["Hello, night courier."].waitForExistence(timeout: 4))
+        let close = app.buttons["Close handbook"]
+        makeHittable(close); close.tap()
+        XCTAssertTrue(app.switches["Sound"].waitForExistence(timeout: 4),
+                      "Reading the handbook from Settings must have a direct return")
+        let privacy = app.buttons["Privacy"]
+        makeHittable(privacy); privacy.tap()
+        let back = app.buttons["Privacy back to Settings"]
+        makeHittable(back); back.tap()
+        XCTAssertTrue(app.switches["Sound"].waitForExistence(timeout: 4))
+        closeSheet()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 4))
+        makeHittable(app.buttons["Play"])
+        app.buttons["Play"].tap()
+        XCTAssertTrue(app.buttons["Onboarding next"].waitForExistence(timeout: 4),
+                      "Closing the handbook before completion must not mark onboarding complete")
+    }
+
     func testPrivacyIsAvailableWithoutAnAccount() throws {
         launch(fresh: true)
         makeHittable(app.buttons["Settings"])

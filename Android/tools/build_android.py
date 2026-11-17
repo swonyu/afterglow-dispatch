@@ -10,16 +10,32 @@ import stat
 import sys
 import time
 import uuid
-import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parent/'Tools'))
 from qa_slot import validate_slot_receipt
 from qa_process import now, run_owned_command, write_json
+from candidate_manifest import prepare_manifest, resource_namespace_args, verify_badging
 
 LOCK = Path('/tmp/dot-ios-build.lock')
-ANDROID = '{http://schemas.android.com/apk/res/android}'
+WORKSPACE = '5e2ff0092f08'
+RELEASE_APPLICATION_ID = 'com.afterglow.dispatch'
+RESOURCE_NAMESPACE = 'com.afterglow.dispatch'
+
+
+def final_sources_and_cleanup(report, before, read_sources, cleanup):
+    """A failed source read must invalidate acceptance and still reach owned cleanup."""
+    try:
+        report['source_unchanged'] = before == read_sources()
+        if not report['source_unchanged']:
+            report['status'] = 'source-changed'
+    except BaseException as error:
+        report['source_unchanged'] = False
+        report['final_source_error'] = repr(error)
+        report['status'] = 'source-unverified'
+    finally:
+        cleanup()
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -29,7 +45,7 @@ def main():
     parser.add_argument('--sdk-root',type=Path,default=Path('/opt/homebrew/share/android-commandlinetools'))
     parser.add_argument('--jdk-home',type=Path,default=Path('/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home'))
     args=parser.parse_args()
-    admission=validate_slot_receipt(args.slot_receipt,workspace='5e2ff0092f08',project_root=ROOT.parent,
+    admission=validate_slot_receipt(args.slot_receipt,workspace=WORKSPACE,project_root=ROOT.parent,
         modes=['android-debug-apk' if args.debug_candidate else 'android-release-apk'])
     deadline=admission['deadline_monotonic']
     args.output.mkdir(parents=True,exist_ok=False)
@@ -81,21 +97,19 @@ def main():
         finally:signal.pthread_sigmask(signal.SIG_SETMASK,previous_mask)
         report['lock_acquired']=now();report['status']='running';save()
         run('java-version',[args.jdk_home/'bin/java','-version'],10)
-        tree=ET.parse(manifest);application=tree.getroot().find('application')
-        if application is None:raise RuntimeError('Missing application')
-        permissions=tree.getroot().findall('uses-permission')
-        if permissions:raise RuntimeError('Offline candidate unexpectedly requests a permission')
-        application.set(ANDROID+'debuggable','true' if args.debug_candidate else 'false')
-        if args.debug_candidate:application.set(ANDROID+'label','Afterglow (Test)')
+        tree,identity=prepare_manifest(manifest.read_bytes(),release_id=RELEASE_APPLICATION_ID,
+            resource_namespace=RESOURCE_NAMESPACE,workspace=WORKSPACE,debug=args.debug_candidate,
+            test_label='Afterglow (Isolated Test)')
+        report['candidate_identity']=identity
         manifest_copy=args.output/'AndroidManifest.xml';tree.write(manifest_copy,encoding='utf-8',xml_declaration=True)
+        report['packaged_manifest_sha256']=hashlib.sha256(manifest_copy.read_bytes()).hexdigest()
         generated=args.output/'generated';generated.mkdir()
         config=generated/'com/afterglow/dispatch/BuildConfig.java';config.parent.mkdir(parents=True)
         config.write_text('package com.afterglow.dispatch; public final class BuildConfig { public static final boolean LOCAL_REWARD_PREVIEW = '+('true' if args.debug_candidate else 'false')+'; }\n')
         resources=args.output/'resources.zip';package=args.output/'resources.ap_'
         run('resources-compile',[toolchain/'aapt2','compile','--dir',ROOT/'app/src/main/res','-o',resources],40)
-        package_id='com.afterglow.dispatch.qa' if args.debug_candidate else 'com.afterglow.dispatch'
         run('resources-link',[toolchain/'aapt2','link','--manifest',manifest_copy,'-I',android_jar,
-            '--java',generated,'--custom-package','com.afterglow.dispatch','--rename-manifest-package',package_id,
+            '--java',generated,*resource_namespace_args(identity),
             '--min-sdk-version','26','--target-sdk-version','36','-o',package,resources],40)
         classes=args.output/'classes';classes.mkdir()
         run('app-compile',[args.jdk_home/'bin/javac','-source','8','-target','8','-encoding','UTF-8',
@@ -114,33 +128,32 @@ def main():
         run('align',[toolchain/'zipalign','-P','16','-f','4',unaligned,apk],20)
         run('verify-align',[toolchain/'zipalign','-c','-P','16','4',apk],20)
         badging=run('manifest',[toolchain/'aapt2','dump','badging',apk],20)
-        if 'uses-permission:' in badging:raise RuntimeError('Packaged app unexpectedly requests permissions')
-        if "package: name='"+package_id+"'" not in badging:raise RuntimeError('Packaged application identity mismatch')
-        if (not args.debug_candidate) and 'application-debuggable' in badging:raise RuntimeError('Release candidate is debuggable')
-        report['apk']={'path':str(apk),'bytes':apk.stat().st_size,'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'application_id':package_id}
+        report['verified_package_identity']=verify_badging(badging,identity)
+        report['apk']={'path':str(apk),'bytes':apk.stat().st_size,'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'application_id':identity['application_id']}
         report['status']='packaged-unsigned-runtime-unverified'
     except BaseException as error:
         report['status']='blocked' if held_identity is None else 'failed';report['error']=repr(error)
     finally:
-        report['source_unchanged']=before=={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in tracked}
-        if not report['source_unchanged']:report['status']='source-changed'
-        if held_identity is not None:
-            try:
-                st=LOCK.lstat()
-                if not clean or not stat.S_ISDIR(st.st_mode) or (st.st_dev,st.st_ino)!=held_identity:
-                    raise RuntimeError('Exact owned lock identity/child cleanup not established')
-                fd=os.open(LOCK,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        def release_exact_owned_lock():
+            if held_identity is not None:
                 try:
-                    st=os.fstat(fd)
-                    if (st.st_dev,st.st_ino)!=held_identity or os.listdir(fd)!=['owner.json']:raise RuntimeError('Lock changed; retained')
-                    marker=os.open('owner.json',os.O_RDONLY|os.O_NOFOLLOW,dir_fd=fd)
-                    with os.fdopen(marker,'rb') as stream:
-                        st=os.fstat(stream.fileno())
-                        if (st.st_dev,st.st_ino)!=owner_identity or stream.read()!=owner_bytes:raise RuntimeError('Lock owner changed; retained')
-                    os.unlink('owner.json',dir_fd=fd)
-                finally:os.close(fd)
-                LOCK.rmdir();report['lock_released']=now()
-            except BaseException as error:report['status']='cleanup-unresolved';report['cleanup_error']=repr(error)
+                    st=LOCK.lstat()
+                    if not clean or not stat.S_ISDIR(st.st_mode) or (st.st_dev,st.st_ino)!=held_identity:
+                        raise RuntimeError('Exact owned lock identity/child cleanup not established')
+                    fd=os.open(LOCK,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+                    try:
+                        st=os.fstat(fd)
+                        if (st.st_dev,st.st_ino)!=held_identity or os.listdir(fd)!=['owner.json']:raise RuntimeError('Lock changed; retained')
+                        marker=os.open('owner.json',os.O_RDONLY|os.O_NOFOLLOW,dir_fd=fd)
+                        with os.fdopen(marker,'rb') as stream:
+                            st=os.fstat(stream.fileno())
+                            if (st.st_dev,st.st_ino)!=owner_identity or stream.read()!=owner_bytes:raise RuntimeError('Lock owner changed; retained')
+                        os.unlink('owner.json',dir_fd=fd)
+                    finally:os.close(fd)
+                    LOCK.rmdir();report['lock_released']=now()
+                except BaseException as error:report['status']='cleanup-unresolved';report['cleanup_error']=repr(error)
+        final_sources_and_cleanup(report,before,
+            lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in tracked},release_exact_owned_lock)
         report['finished']=now();save();print(json.dumps({'status':report['status'],'report':str(args.output/'report.json')}))
     return 0 if report['status']=='packaged-unsigned-runtime-unverified' else 1
 

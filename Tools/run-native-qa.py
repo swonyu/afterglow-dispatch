@@ -522,7 +522,7 @@ class Batch:
                         self.result["phase_status"]["compact"] = "running"
                         self.tests("compact-ui", udid,
                             ["-only-testing:EchoCourierUITests/FlowTests", "-skip-testing:" + FLOW + CAMPAIGN],
-                            15, 1080)
+                            16, 1080)
                         self.result["phase_status"]["compact"] = "passed"
                     elif role == "standard":
                         if "campaign" in ui_phases:
