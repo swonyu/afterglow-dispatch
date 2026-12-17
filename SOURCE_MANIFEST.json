@@ -1,7 +1,7 @@
 {
-  "checkpoint": "2026-11-17T06:30:49.665450+00:00",
-  "previous_checkpoint": "2026-11-15T13:02:05Z",
-  "scope": "Current repository source and assets; excludes this manifest and generated build/evidence files.",
+  "checkpoint": "2026-12-17T09:35:17.752281+00:00",
+  "previous_checkpoint": "2026-12-17T09:34:48.843576+00:00",
+  "scope": "SHA-256 for each tracked file except this manifest.",
   "files": {
     ".gitignore": "3401a94f0a201066bbf95c66cea66c4dc50af20afa60bbf207eee1d9d971a881",
     "Android/app/src/main/AndroidManifest.xml": "ae7d8efc493f471ef4609805a887992383323dc0f5fa91eadcb935f9616e1521",
@@ -57,7 +57,7 @@
     "EchoCourierUITests/FlowTests.swift": "e5acc606b60275e4edd483791a1fee2d4b74be581924729c39a010c3854da280",
     "EchoCourierUITests/PerformanceTests.swift": "6f28b477c86edaf2ec6f9cd2310f5dbccde5960b3056f6f9f343b6c9cee2c4c7",
     "Package.swift": "8ee86936e9822a5c13fd4c3d875c25935439a2aa202362aebcac194e13ada8f5",
-    "README.md": "d24b302c872086bd526363eacb100ceac59e491cb130fbcd6709b26c0daf6db3",
+    "README.md": "f7cff4c34781c6e96266ffa5491872910fe6a52e3928ab1324d16e234872a680",
     "Sources/EchoCore/CourierControls.swift": "6b0b254b81fd1db54fc613bd7a2728bf9478a9f247cd3c92ac2c940eb686306b",
     "Sources/EchoCore/DeliverySave.swift": "d6bb654cd6f8e08c6393478c9bd7d99115351dd2340ec077f5bf56d348e1db65",
     "Sources/EchoCore/DeliverySaveStore.swift": "4b75dfea4f49a41228590c4251fe0556ce618edb711a48e4631fc4041a8b71bd",
