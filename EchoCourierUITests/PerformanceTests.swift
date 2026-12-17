@@ -20,12 +20,14 @@ final class PerformanceTests: XCTestCase {
     private var app: XCUIApplication!
     private let windowSeconds: TimeInterval = 45
 
-    override func setUpWithError() throws {
+    @MainActor
+    override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
     }
 
-    override func tearDownWithError() throws {
+    @MainActor
+    override func tearDown() async throws {
         app?.terminate()
         app = nil
     }

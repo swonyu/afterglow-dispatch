@@ -6,12 +6,14 @@ import XCTest
 final class FlowTests: XCTestCase {
     private var app: XCUIApplication!
 
-    override func setUpWithError() throws {
+    @MainActor
+    override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
     }
 
-    override func tearDownWithError() throws {
+    @MainActor
+    override func tearDown() async throws {
         if let app, app.state == .runningForeground { capture("End-of-flow") }
         app = nil
     }
