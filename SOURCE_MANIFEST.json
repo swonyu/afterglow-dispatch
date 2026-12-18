@@ -1,6 +1,6 @@
 {
-  "checkpoint": "2026-12-17T19:10:07.809533+00:00",
-  "previous_checkpoint": "2026-12-17T09:35:17.752281+00:00",
+  "checkpoint": "2026-12-18T07:50:53.435890+00:00",
+  "previous_checkpoint": "2026-12-17T19:10:07.809533+00:00",
   "scope": "SHA-256 for each tracked file except this manifest.",
   "files": {
     ".gitignore": "3401a94f0a201066bbf95c66cea66c4dc50af20afa60bbf207eee1d9d971a881",
@@ -38,7 +38,7 @@
     "Android/tools/candidate_manifest.py": "9057d1dd666b931bbd1651802b95a855cf9f2be90e0d8e33c64e835d9d44c912",
     "Android/tools/host_checks.py": "1610420774a51f9eea206d8b725910abe3c57acbe97385442bbe27b38bbb6f73",
     "Android/tools/qa_process.py": "c5cb201df48fa065bbfe86771b673a1f27b33cdaa54480e18574b4e9fe2e8d86",
-    "Android/tools/test_candidate_manifest.py": "1306ea3c0249317221333a9d328acc05243fcbc4233bd1870aa2bbdf33ef9fba",
+    "Android/tools/test_candidate_manifest.py": "af63bf06fe9a88b35112c625b00d6543548b8752dd310f8ff53be52f8f08fb62",
     "Android/tools/test_packaging_admission.py": "5f7c1245ccd3716490cea713f7c2c04ad198085848752c3fd23dea5c38b92333",
     "Android/tools/test_packaging_finalization.py": "9c3e58ac907df0e4571ccf7f91b6c58a2bc85c58e2819ee9592d347695ff098f",
     "App/DepotSheets.swift": "de6258bea3f79a94f524b9faae02caf1f19fe3e1d943a33a92770b1bb8bc0f6b",
